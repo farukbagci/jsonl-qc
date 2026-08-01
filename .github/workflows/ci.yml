@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Compile
+        run: python -m compileall -q jsonl_qc.py tests
+
+      - name: Test
+        run: python -m pytest tests/ -q
+
+      - name: Scratch directory for the end-to-end steps
+        run: mkdir -p ci-out
+
+      # A QC tool whose CI only checks that it runs is checking the wrong thing. These steps
+      # assert that it still detects the faults the README says it detects.
+      - name: The deliberately dirty sample must still FAIL with exit 1
+        run: |
+          set +e
+          python jsonl_qc.py --input sample.jsonl --schema schema.example.json --quiet
+          code=$?
+          set -e
+          if [ "$code" -ne 1 ]; then
+            echo "expected exit 1 from sample.jsonl, got $code"
+            exit 1
+          fi
+
+      - name: A sharded run must find the duplicate that spans two files
+        run: |
+          set +e
+          python jsonl_qc.py --input "sample*.jsonl" --schema schema.example.json \
+            --json-out ci-out/summary.json --quiet
+          code=$?
+          set -e
+          if [ "$code" -ne 1 ]; then
+            echo "expected exit 1 from the sharded run, got $code"
+            exit 1
+          fi
+          python -c "import json; s = json.load(open('ci-out/summary.json')); assert s['records'] == 8, s['records']; assert s['findings']['duplicate:source_url'] == 2, s['findings']; print('cross-file duplicates found:', s['findings']['duplicate:source_url'])"
+
+      - name: A run that shrinks against its own baseline must FAIL
+        run: |
+          python jsonl_qc.py --input "sample*.jsonl" --schema schema.example.json \
+            --json-out ci-out/baseline.json --report /dev/null --quiet || true
+          set +e
+          python jsonl_qc.py --input sample.jsonl --schema schema.example.json \
+            --baseline ci-out/baseline.json --report /dev/null --json-out ci-out/shrunk.json --quiet
+          code=$?
+          set -e
+          if [ "$code" -ne 1 ]; then
+            echo "expected exit 1 for a shrunken run, got $code"
+            exit 1
+          fi
+          python -c "import json; s = json.load(open('ci-out/shrunk.json')); assert s['record_drop']['drop_pct'] == 37.5, s['record_drop']; print('record drop detected:', s['record_drop'])"
+
+      - name: An invalid schema must exit 2, not raise
+        run: |
+          echo '{"fields": ["title"], "formats": {"title": "nope"}}' > ci-out/bad-schema.json
+          set +e
+          python jsonl_qc.py --input sample.jsonl --schema ci-out/bad-schema.json --quiet
+          code=$?
+          set -e
+          if [ "$code" -ne 2 ]; then
+            echo "expected exit 2 for an unknown format name, got $code"
+            exit 1
+          fi
+
+      - name: Infer a schema from the fixture and validate the fixture with it
+        run: |
+          python jsonl_qc.py --infer-schema --input tests/fixtures/infer_sample.jsonl \
+            --schema-out ci-out/inferred.json
+          python jsonl_qc.py --input tests/fixtures/infer_sample.jsonl \
+            --schema ci-out/inferred.json --report /dev/null --quiet

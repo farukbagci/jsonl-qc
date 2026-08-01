@@ -1,0 +1,38 @@
+# ---- never commit these ----
+proxy*.txt
+*_proxy*.txt
+*proxies*.txt
+.env
+*.pem
+*.key
+chrome-profile/
+
+# data (the committed samples are the exceptions below)
+*.jsonl
+!sample*.jsonl
+!tests/fixtures/*.jsonl
+*.ndjson
+*.csv
+*.tsv
+output/
+logs/
+
+# generated reports and CI scratch output
+QC_REPORT.md
+*_report.json
+summary.json
+ci-out/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

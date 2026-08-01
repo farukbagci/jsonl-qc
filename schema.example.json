@@ -1,0 +1,61 @@
+{
+  "fields": [
+    "title",
+    "authors",
+    "year",
+    "language",
+    "doc_type",
+    "open_access",
+    "doi",
+    "publisher",
+    "source_url",
+    "pdf_url"
+  ],
+
+  "enforce_order": true,
+  "allow_extra_fields": false,
+  "empty_value": "0",
+
+  "types": {
+    "title": "str",
+    "authors": "str",
+    "year": "str",
+    "language": "str",
+    "doc_type": "str",
+    "open_access": "int",
+    "doi": "str",
+    "publisher": "str",
+    "source_url": "str",
+    "pdf_url": "str"
+  },
+
+  "allowed_values": {
+    "open_access": [0, 1]
+  },
+
+  "formats": {
+    "year": "year",
+    "language": "lang_code",
+    "source_url": "url",
+    "pdf_url": "url",
+    "doi": "doi"
+  },
+
+  "patterns": {},
+
+  "unique": ["source_url"],
+
+  "must_differ": [["source_url", "pdf_url"]],
+
+  "uniform_warn": ["language", "doc_type", "publisher", "open_access"],
+  "uniform_min_records": 50,
+
+  "no_html": true,
+  "trailing_punctuation": true,
+  "double_space": false,
+
+  "min_fill": {
+    "title": 99.0,
+    "source_url": 100.0
+  }
+}
